@@ -11,7 +11,7 @@ if (!upstreamSkillsArgument || !/^\d+\.\d+\.\d+$/.test(version ?? '')) {
 const root = resolve(import.meta.dirname, '..');
 const upstreamSkills = resolve(upstreamSkillsArgument);
 const packageName = '@codepawlhq/crucible';
-const pluginManifestPath = resolve(root, '.claude-plugin/plugin.json');
+const pluginManifestPath = resolve(root, 'plugin/.claude-plugin/plugin.json');
 const marketplacePath = resolve(root, '.claude-plugin/marketplace.json');
 
 async function readJson(path) {
@@ -24,7 +24,7 @@ async function writeJson(path, value) {
 
 const pluginManifest = await readJson(pluginManifestPath);
 for (const skillPath of pluginManifest.skills) {
-  const target = resolve(root, skillPath);
+  const target = resolve(root, 'plugin', skillPath);
   await rm(target, { recursive: true, force: true });
   await cp(resolve(upstreamSkills, skillPath), target, { recursive: true });
 }

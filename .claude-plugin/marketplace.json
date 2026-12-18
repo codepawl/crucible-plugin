@@ -10,7 +10,7 @@
   "plugins": [
     {
       "name": "crucible",
-      "source": "./",
+      "source": "./plugin",
       "description": "Build, light and animate 3D scenes with the Crucible MCP server, then render them to PNG stills and MP4 video.",
       "version": "0.27.0",
       "category": "development",
