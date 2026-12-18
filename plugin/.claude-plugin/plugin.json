@@ -8,6 +8,10 @@
   },
   "homepage": "https://crucible.codepawl.com",
   "repository": "https://github.com/codepawl/crucible-plugin",
+  "documentationUrl": "https://crucible.codepawl.com/docs/",
+  "supportUrl": "https://github.com/codepawl/crucible/issues",
+  "privacyPolicyUrl": "https://codepawl.com/privacy",
+  "termsOfServiceUrl": "https://codepawl.com/terms",
   "license": "MIT",
   "keywords": [
     "3d",
