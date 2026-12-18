@@ -23,6 +23,12 @@ One time a day, the server asks the npm registry for the newest version of `@cod
 
 The plugin contains only Markdown files, JSON files and one PNG icon. It runs no code and makes no network requests.
 
+## Install the plugin
+
+```text
+/plugin install crucible --marketplace codepawl/crucible-plugin
+```
+
 ## Where the files come from
 
 The skills are copies of the `skills/` folder in [codepawl/crucible](https://github.com/codepawl/crucible) at its latest release. A daily workflow copies them and sets the plugin version to that release. Send changes to the skills as pull requests to `codepawl/crucible`, not to this repository.

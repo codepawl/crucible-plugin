@@ -26,8 +26,7 @@ The plugin contains only Markdown files, JSON files and one PNG icon. It runs no
 ## Install the plugin
 
 ```text
-/plugin marketplace add codepawl/crucible-plugin
-/plugin install crucible@crucible-plugin
+/plugin install crucible --marketplace codepawl/crucible-plugin
 ```
 
 ## Where the files come from
