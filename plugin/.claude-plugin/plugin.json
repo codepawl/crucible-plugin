@@ -1,7 +1,7 @@
 {
   "name": "crucible",
   "version": "0.27.0",
-  "description": "Build, light and animate 3D scenes with the Crucible MCP server, then render them to PNG stills and MP4 video.",
+  "description": "Skills that teach Claude to build, light and animate 3D scenes with the Crucible MCP server and render them to PNG stills and MP4 video.",
   "author": {
     "name": "CodePawl",
     "url": "https://crucible.codepawl.com"
@@ -20,16 +20,5 @@
   "skills": [
     "./build-crucible-scene",
     "./render-crucible-media"
-  ],
-  "mcpServers": {
-    "crucible": {
-      "command": "npx",
-      "args": [
-        "-y",
-        "-p",
-        "@codepawlhq/crucible@0.27.0",
-        "crucible-mcp"
-      ]
-    }
-  }
+  ]
 }

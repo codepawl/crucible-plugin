@@ -10,7 +10,6 @@ if (!upstreamSkillsArgument || !/^\d+\.\d+\.\d+$/.test(version ?? '')) {
 
 const root = resolve(import.meta.dirname, '..');
 const upstreamSkills = resolve(upstreamSkillsArgument);
-const packageName = '@codepawlhq/crucible';
 const pluginManifestPath = resolve(root, 'plugin/.claude-plugin/plugin.json');
 const marketplacePath = resolve(root, '.claude-plugin/marketplace.json');
 
@@ -30,9 +29,6 @@ for (const skillPath of pluginManifest.skills) {
 }
 
 pluginManifest.version = version;
-const serverArgs = pluginManifest.mcpServers.crucible.args;
-const packageArgIndex = serverArgs.findIndex(argument => argument.startsWith(`${packageName}@`));
-serverArgs[packageArgIndex] = `${packageName}@${version}`;
 await writeJson(pluginManifestPath, pluginManifest);
 
 const marketplace = await readJson(marketplacePath);
