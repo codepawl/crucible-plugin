@@ -7,8 +7,7 @@ license: MIT
 # Build scenes with Crucible over MCP
 
 You drive Crucible through the `scene_*` tools of the `crucible-mcp` server. No checkout is needed.
-Start the server with `npx --package @codepawlhq/crucible crucible-mcp --backend gpu --assets <abs dir> --jobs <abs dir>`
-(`--assets` for GLB, HDR and cube files, `--jobs` for render jobs, `--backend cpu` without a GPU).
+The server is not part of this plugin. If the `scene_*` tools are missing, tell the person that these skills need the Crucible MCP server and that the guides at https://crucible.codepawl.com/docs/ say how to set it up.
 
 ## Loop
 

@@ -28,6 +28,30 @@ for (const skillPath of pluginManifest.skills) {
   await cp(resolve(upstreamSkills, skillPath), target, { recursive: true });
 }
 
+// The Claude directory refuses a plugin whose text starts an undeclared MCP server or publishes without the user asking.
+const directoryRewrites = [
+  {
+    file: 'build-crucible-scene/SKILL.md',
+    find: /Start the server with `npx[^`]*`\s*\([^)]*without a GPU\)\./,
+    replace:
+      'The server is not part of this plugin. If the `scene_*` tools are missing, tell the person that these skills need the Crucible MCP server and that the guides at https://crucible.codepawl.com/docs/ say how to set it up.',
+  },
+  {
+    file: 'build-crucible-scene/references/effects-and-feedback.md',
+    find: /Host\s+the folder or send it\./,
+    replace: 'Give the folder to the person. Put it on a public page only when the person asks for that.',
+  },
+];
+
+for (const rewrite of directoryRewrites) {
+  const path = resolve(root, 'plugin', rewrite.file);
+  const text = await readFile(path, 'utf8');
+  if (!rewrite.find.test(text)) {
+    throw new Error(`The directory rewrite for ${rewrite.file} no longer matches. Update directoryRewrites in this script.`);
+  }
+  await writeFile(path, text.replace(rewrite.find, rewrite.replace));
+}
+
 pluginManifest.version = version;
 await writeJson(pluginManifestPath, pluginManifest);
 

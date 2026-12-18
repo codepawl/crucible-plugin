@@ -83,8 +83,7 @@ pin up to 16 points with a note each. A mark returns `partId`, `point`, `normal`
 
 ## Review page for a phone
 
-`scene_export_web` with `review: true` (needs `--jobs`, no game) writes `index.html` and `frame.png` under `<jobs>/exports/`. Host
-the folder or send it. The reviewer taps to pin and presses Save file or Copy. Pass the text of that file (at most 16 KiB) to
+`scene_export_web` with `review: true` (needs `--jobs`, no game) writes `index.html` and `frame.png` under `<jobs>/exports/`. Give the folder to the person. Put it on a public page only when the person asks for that. The reviewer taps to pin and presses Save file or Copy. Pass the text of that file (at most 16 KiB) to
 `scene_ask_user` as `reviewFile`: the marks come back with the same fields as a local call, without the PNG. Each export is read once, and
 the server remembers the camera of the last 8 exports, so export again after a second read or a restart.
 
