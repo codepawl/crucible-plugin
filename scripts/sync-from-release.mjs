@@ -52,11 +52,22 @@ for (const rewrite of directoryRewrites) {
   await writeFile(path, text.replace(rewrite.find, rewrite.replace));
 }
 
-pluginManifest.version = version;
+// A plugin-only fix can carry a patch number above the Crucible release. Never move the version back.
+function compareVersions(left, right) {
+  const leftParts = left.split('.').map(Number);
+  const rightParts = right.split('.').map(Number);
+  for (let index = 0; index < 3; index += 1) {
+    if (leftParts[index] !== rightParts[index]) return leftParts[index] - rightParts[index];
+  }
+  return 0;
+}
+
+const pluginVersion = compareVersions(version, pluginManifest.version) > 0 ? version : pluginManifest.version;
+pluginManifest.version = pluginVersion;
 await writeJson(pluginManifestPath, pluginManifest);
 
 const marketplace = await readJson(marketplacePath);
-for (const plugin of marketplace.plugins) plugin.version = version;
+for (const plugin of marketplace.plugins) plugin.version = pluginVersion;
 await writeJson(marketplacePath, marketplace);
 
-console.log(`Plugin synced to Crucible ${version}.`);
+console.log(`Plugin synced to Crucible ${version} as plugin version ${pluginVersion}.`);

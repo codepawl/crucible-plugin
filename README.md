@@ -25,6 +25,6 @@ The plugin contains only Markdown files, JSON files and one PNG icon. It runs no
 
 ## Where the files come from
 
-The skills are copies of the `skills/` folder in [codepawl/crucible](https://github.com/codepawl/crucible) at its latest release. A daily workflow copies them and sets the plugin version to that release. The sync changes two passages for the Claude directory: the skills point to the setup guide instead of a start command, and a review page goes on a public page only when the person asks. Send changes to the skills as pull requests to `codepawl/crucible`, not to this repository.
+The skills are copies of the `skills/` folder in [codepawl/crucible](https://github.com/codepawl/crucible) at its latest release. A daily workflow copies them and moves the plugin version up to that release. A fix to the plugin alone raises the patch number. The sync changes two passages for the Claude directory: the skills point to the setup guide instead of a start command, and a review page goes on a public page only when the person asks. Send changes to the skills as pull requests to `codepawl/crucible`, not to this repository.
 
 Guides for each feature are at [crucible.codepawl.com](https://crucible.codepawl.com). The plugin is MIT licensed.
