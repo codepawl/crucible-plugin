@@ -1,0 +1,22 @@
+{
+  "name": "crucible-plugin",
+  "owner": {
+    "name": "CodePawl",
+    "url": "https://crucible.codepawl.com"
+  },
+  "metadata": {
+    "description": "Crucible, a realtime 3D engine for the web that AI agents drive through MCP."
+  },
+  "plugins": [
+    {
+      "name": "crucible",
+      "source": "./",
+      "description": "Build, light and animate 3D scenes with the Crucible MCP server, then render them to PNG stills and MP4 video.",
+      "version": "0.27.0",
+      "category": "development",
+      "homepage": "https://crucible.codepawl.com",
+      "repository": "https://github.com/codepawl/crucible-plugin",
+      "license": "MIT"
+    }
+  ]
+}
