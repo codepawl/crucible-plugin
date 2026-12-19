@@ -1,6 +1,6 @@
 ---
 name: render-crucible-media
-description: Export a Crucible scene to PNG stills, render passes or an MP4 through the MCP render job tools (scene_render_submit, scene_render_status, scene_render_result) of the npm package @codepawlhq/crucible. Use when an agent must render an image or video of a scene, play a camera or light animation to video, cut shots with a timeline, add a score, write depth or object-ID passes, make a transparent frame sequence, path trace a still, pick a quality tier, choose GPU or CPU and an encoder, or stay inside memory limits. Also for "render ảnh 3D", "render video 3D", "xuất mp4", "export Crucible", "render bị lỗi bộ nhớ", "chất lượng MSAA". Scene building is the build-crucible-scene skill.
+description: Export a Crucible scene to PNG stills, render passes or an MP4 through the MCP render job tools (scene_render_submit, scene_render_status, scene_render_result) of the npm package @codepawlhq/crucible. Use when an agent must render an image or video of a scene, play a camera or light animation to video, cut shots with a timeline, add a score, write depth or object-ID passes, make a transparent frame sequence, pick a quality tier, choose GPU or CPU and an encoder, or stay inside memory limits. Also for "render ảnh 3D", "render video 3D", "xuất mp4", "export Crucible", "render bị lỗi bộ nhớ", "chất lượng MSAA". Scene building is the build-crucible-scene skill.
 license: MIT
 ---
 
@@ -10,6 +10,7 @@ A render job is an immutable snapshot of one scene (`sessionId`, else the last u
 change the scene's revision, pose or checkpoints. The MCP server must have been started with `--jobs <abs private dir>`;
 MP4 also needs `ffmpeg` on PATH or `--ffmpeg <abs path>`, and sound needs `--audio <abs dir>`. Without `--jobs` the
 submit call fails: tell the user which launch option is missing.
+For music plus narration pass `settings.audio: { file: <music>, voice: { file: <voice> }, loudness? }`: the music ducks under the voice and the mix lands at `loudness` LUFS (default -14); `metrics.audioMix` reports the result. A single `file` plays unchanged.
 
 ## Steps
 
@@ -31,7 +32,7 @@ submit call fails: tell the user which launch option is missing.
 
 | Task | Read |
 |---|---|
-| Image, stills, transparent sequences, video, motion clock, shots, audio, encoder, passes, path tracer, quality tiers, grid volumes and texture sequences | `${CLAUDE_SKILL_DIR}/references/jobs.md` |
+| Grid volumes, passes, quality tiers and texture sequences | `${CLAUDE_SKILL_DIR}/references/jobs.md` |
 | Size, memory, GPU or CPU, time limits, verifying the file | `${CLAUDE_SKILL_DIR}/references/limits-and-checks.md` |
 | A job failed or the result looks wrong | `${CLAUDE_SKILL_DIR}/references/errors-and-recovery.md` |
 | Rendering in a source checkout with `scripts/render-media.mjs` (contributors only) | `${CLAUDE_SKILL_DIR}/references/rendering.md` |
@@ -39,25 +40,34 @@ submit call fails: tell the user which launch option is missing.
 ## Rules
 
 - Smallest output that meets the need: a `draft` still before a video, a 2 second slice before the full film.
-  Every film round starts as a small, low-quality preview with sound; full quality (`final`, or a larger size) only
+  Every film round starts as a small, low-quality preview with sound; full quality (`realtime-high`, or a larger size) only
   after sign-off. Never submit the final render first.
 - Time is deterministic. A frame depends on its time only, so a seek gives the same pixels as the frame in a video.
   Never record the screen.
 - Use `settings.motion: { "start": 0 }` to play recipe tracks (camera, nodes, lights, sun, sky, effects). Without it the
   job holds the first pose, which is the usual reason a video is a still frame. A recipe with a `timeline` uses
   `settings.timeline` and rejects `motion` and `animation`.
-- A recipe whose only motion is `physics` (or `cloth`, `particles`), a grid volume sequence or a texture sequence is
-  filmed with `motion: { "start": 0 }`; the job plays the bake on the scene clock, so do not `bake-motion` first. Physics,
-  cloth and particles start at 0 when `motion` is left out; sequences need it set. Video `duration` defaults to the bake length.
+- Timeline transitions: a shot with no `transition` is a hard cut, the default. Customize per shot with
+  `transition: "dip" | "crossfade"` or `{ kind, duration (s), easing: "linear" | "smooth", color: [r,g,b] (dip only, linear 0..1) }`.
+  A crossfade runs over the first `duration` seconds of the incoming shot and needs motion for the outgoing shot to keep
+  playing; it and a coloured dip cannot be combined with passes, transparent or png16/exr output. `dip: n` still works.
+- Timeline text: a shot takes `overlays` (up to 8, default none): `{ type: "title" | "caption" | "callout", text (1-200 chars,
+  Unicode), subtitle (title), start, duration (shot s), fadeIn, fadeOut, placement: "top" | "center" | "bottom" or position:
+  [x, y], style: { size (of frame height), color, background, weight, align }, target: node id | [x, y, z] and lineColor
+  (callout) }`. Not with passes, transparent, mattes, png16 or exr. Check the layout in `metrics.diagnostics`.
+- A recipe whose only motion is `physics` (or `particles`), a grid volume sequence or a texture sequence is
+  filmed with `motion: { "start": 0 }`; the job plays the bake on the scene clock, so do not `bake-motion` first. Physics
+  and particles start at 0 when `motion` is left out; sequences need it set. Video `duration` defaults to the bake length.
 - Imported clips use `settings.animation`; the two clocks are independent.
+- A clip that must repeat with no jump (a post, a wallpaper, a page hero) is a video job with `settings.loop`. Ask the
+  person for the loop length and for the effects that loop before you submit: both are their call, never yours.
+  Report `metrics.loop.seamStep` next to `normalStep.max` (`references/jobs.md`).
 - For compositing, `settings.transparent`, `settings.format` (`png16`, `exr`) and `settings.region` are off by default; a
   transparent frame sequence is one `stills` job with `stillCount`; video runs up to 60 fps (`references/jobs.md`).
-- Path tracing (`settings.renderer`, or `quality: "final"`) is offline and slow: judge a still first. A video job takes
-  it too, one trace per frame; passes, `transparent`, `format` and `region` need the rasterizer.
 - Do not stop another session's process. Heavy local exports run at below-normal priority, one job at a time.
-- A GLB for Blender is `scene_export_glb`, not a render job.
+- A GLB export uses `scene_export_glb`, not a render job.
 - A preview that shows a look change (shaders, lighting, materials, default render, post steps) goes through
-  `node scripts/check-preview.mjs <still or clip> [--reference <Cook or Cycles still>]` before you send it for review. It
+  `node scripts/check-preview.mjs <still or clip>` before you send it for review. It
   reports exposure, shimmer and the camera inside a wall, and exits 1 on a fail (`docs/check-preview.md`).
 
 ## Deliver

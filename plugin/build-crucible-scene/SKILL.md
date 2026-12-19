@@ -16,19 +16,17 @@ The server is not part of this plugin. If the `scene_*` tools are missing, tell 
    `motion`) or `examples.scene_apply` for a complete call of a hard tool. Tool schemas list only common fields, so read the topic before a feature you have not used.
    Ask for every topic you need in one list call, not one call per topic.
    In a list, a wrong name does not fail the call: the valid topics answer and the wrong ones come back in `unknown` with suggestions.
-2. `scene_create` with a `recipe`: `{ "format": "crucible.scene", "schemaVersion": 1, "geometries": [], "materials": [], "nodes": [] }`
-   plus optional `camera`, `environment`, `effects`, `shadow`, `motion`, `bake`, `timeline`.
+2. `scene_create` with a `recipe`: `{ "format": "crucible.scene", "schemaVersion": 2, "nodes": [...] }` using inline
+   meter-baked `geo`, Euler degrees, semantic anchors and `place` constraints (`schemaVersion: 1` stays supported for existing scenes),
+   plus optional `materials`, `camera`, `environment`, `effects`, `shadow`, `motion`, `bake`, `timeline`.
 3. `scene_inspect`: node IDs, bounds, `diagnostics`, current `revision`.
 4. `scene_look`: the PNG. Add `labels: true` to match node names to the image. Judge the image, not the lint.
    Never submit a render job for a scene you have not looked at (`scene_look`, or `scene_review` for several angles).
 5. `scene_apply` with the current `expectedRevision` and a small `operations` batch. A stale revision fails whole.
 6. `scene_checkpoint` before a risky batch, `scene_restore` to undo, `scene_release_checkpoint` after. Without a checkpoint, `scene_restore` with `revision` goes back to one of the last 4 earlier revisions.
-7. `scene_export_recipe` keeps the result. `scene_dispose` a scene you finished with.
+7. `scene_export_recipe` keeps the result (save as `.cru`; `.json` stays supported). `scene_dispose` a scene you finished with.
 
-Beside the loop: `mesh_inspect`, `mesh_edit` and `mesh_stack` edit polygon meshes (see the modeling row below), and
-`scene_walkmap` returns a grid of walkable and blocked cells for placing characters and paths. `scene_ask_user` lets the person
-pin notes (or lasso a region) on the view when a change is hard to put in words; `scene_export_web` with `review: true` does the
-same on a phone. Shared materials, lassos and `reviewFile` are in `effects-and-feedback.md`.
+Look at it (`scene_look`, `scene_review`, `scene_fit_look`), save or undo (`scene_checkpoint`, `scene_restore`), or inspect (`scene_inspect`, `mesh_inspect`). Beside the loop: `mesh_edit` and `mesh_stack` edit polygon meshes (see the modeling row below), and `scene_apply { "type": "operator", ... }` runs scene/mesh batch operators (`scene_capabilities` topic `operators`). `scene_ask_user` lets the person pin notes (or lasso a region) on the view when a change is hard to put in words; `scene_export_web` with `review: true` does the same on a phone. Shared materials, lassos and `reviewFile` are in `effects-and-feedback.md`.
 
 `sessionId` may be left out: the last used scene is meant. With two scenes open, pass it on every call. The server keeps 4 scenes and closes the least recently used (`evictedSessions` in the create result), and 16 checkpoints per scene, oldest first (`evictedCheckpointIds`).
 Variants: `scene_apply` with a `branch` name, compare in one `scene_review` (a `branch` per shot), keep one with `scene_restore`.
@@ -44,9 +42,8 @@ Variants: `scene_apply` with a `branch` name, compare in one `scene_review` (a `
 | Lens, focal length, depth of field, shift, orthographic | `${CLAUDE_SKILL_DIR}/references/camera.md` |
 | Motion tracks (camera, nodes, lights, sun, sky, effects), shots, timeline | `${CLAUDE_SKILL_DIR}/references/film-and-animation.md` |
 | A call failed, a diagnostic appeared, the picture is wrong | `${CLAUDE_SKILL_DIR}/references/errors-and-recovery.md` |
-| Explosion, `material.retro`, vehicle damage, pins and lasso from the person, review page, splat palette | `${CLAUDE_SKILL_DIR}/references/effects-and-feedback.md` |
-| A playable game: animate a placed, retargeted character (idle, walk, run), web export | `${CLAUDE_SKILL_DIR}/references/game.md` |
-| Polygon modeling: extrude, inset, bevel, booleans, mirror, array | `${CLAUDE_SKILL_DIR}/references/mesh-modeling.md` |
+| Explosion, `material.retro`, pins and lasso from the person, review page, splat palette | `${CLAUDE_SKILL_DIR}/references/effects-and-feedback.md` |
+| Polygon modeling: extrude, inset, bevel, booleans, mirror, array, retopo, LODs, bake, UV check | `${CLAUDE_SKILL_DIR}/references/mesh-modeling.md` |
 | Scene code against the npm library, not MCP | `${CLAUDE_SKILL_DIR}/references/scene-contract.md` |
 
 ## Defaults that save work
@@ -55,8 +52,7 @@ Variants: `scene_apply` with a `branch` name, compare in one `scene_review` (a `
   `sunset` warm low light. Do not hand-tune key, fill and ambient first.
 - The preview draws a floor with a contact shadow under the lowest geometry. `environment.ground: false` removes it,
   so never add a floor node only for the shadow.
-- Sizes: `box` is a unit cube; `cylinder` and `sphere` have radius 1, so node scale x/z (cylinder) or scale (sphere) is the
-  radius, not the diameter. A 6-segment cylinder has flats on Z (1.732 x scale apart) and corners on X.
+- Sizes: in `schemaVersion: 2`, inline `geo` takes real metres directly (`box` `width`/`height`/`depth`, `cylinder` `radius`/`height`, `sphere` `radius`, `capsule`, `plane` in XZ) and Euler degrees, so keep node `scale` at `[1, 1, 1]`. In `schemaVersion: 1`, `box` is a unit cube and `cylinder`/`sphere` have radius 1 (node `scale` sets radius; a 6-segment cylinder has flats 1.732 x scale apart on Z).
 - Stack parts from numbers: write each part's bottom and top Y first, adding the Y of the surface it stands on (a height "above
   the slab" is measured from the slab's top, not from Y = 0). After building, compare `scene_inspect` bounds with the task's numbers.
 - A real-world object (vehicle, tree, furniture, character, prop): look in `scene_asset_catalog` first and place the GLB with the `asset`
@@ -66,27 +62,24 @@ Variants: `scene_apply` with a `branch` name, compare in one `scene_review` (a `
   camera for a skinned GLB: since #1976 the auto-frame and the floor use its posed bounds.
 - Reuse one geometry ID for repeated parts and move them with node transforms.
 - To place a part by a face height ("upper surface at 0.5"), use `relations: [{ "kind": "level", "at": "top", "y": 0.5 }]` (`bottom` or `center` too) instead of adding half the thickness to a centre; Y is where that face lands, in world metres.
-- Put parts against each other with node `relations` (`attach`, `gap`, `flush`, `align`, `centered`) so one `set-node`
-  resizes the body and the handle follows.
+- Put parts against each other with `schemaVersion: 2` `place` constraints (`scene_capabilities` topic `constraints`) or v1 node `relations` (`attach`, `gap`, `flush`, `align`, `centered`) so one `set-node` resizes the body and attached parts follow.
 - Surfaces without UVs: material `pattern` (wood, bricks, marble, metal, fabric). Glass: `transmission` with a nonzero
   `thickness`. Details are in `scene_capabilities`.
-- Hide a node with `visible: false`; `castShadow`, `receiveShadow`, `holdout` and `shadowCatcher` are node flags too; a window pane takes `rayVisibility: 'glass'` so the path tracer lets sun and sky through
+- Hide a node with `visible: false`; `castShadow`, `receiveShadow`, `holdout` and `shadowCatcher` are node flags too
   (the last two need a transparent canvas, so they matter for exported composites, not `scene_look`).
 - Characters and creatures: recipe `armatures` plus `skin` per mesh node, `motion.ik`, imported GLBs through the
-  `asset` node field and `scene_asset_catalog`. Physics, cloth, particles and hair are recipe sections.
+  `asset` node field and `scene_asset_catalog`. Physics, particles and hair are recipe sections.
   `scene_inspect` reports their results; read those instead of guessing from a picture.
 - A catalog GLB ID is the file's SHA-256 and changes on a re-export. Place by name instead: `asset: { "name": "sheep_body.glb" }`
   (`assetName` in `scene_create_asset`); pass `id` or `name`, not both.
 - A folder of more than 256 numbered images appears once under `sequences` in `scene_asset_catalog`. Use
   `map: { sequence: { catalog: "frame_####.png", fps } }` on a material, not a `frames` list.
-- Third-party controller or camera kinds exist only when the server owner started it with `--addons` and `--allow-addon`:
-  read `scene_capabilities` topic `addons` for the names, then set `game.player.controller` or `game.camera` to one.
-  You cannot load an addon from a tool.
-- A GLB for Blender: `scene_export_glb` (needs `--jobs`), it returns a path.
+- Export (`scene_export_glb`, needs `--jobs`): GLB (supports `compression: "meshopt"` and `variants` for `KHR_materials_variants`, or `output.variants`), or mesh-only `format: "obj" | "stl" | "ply"` with `unit`, `up`, and `nodes`.
+- Pre-bake & detail bake: check UV overlaps with `mesh_inspect { uvOverlap: true }`, bake high-to-low normal/ORM/channel maps with `material.bakeFrom`, or run one-call decimate + unwrap + bake via `scene_apply { "type": "operator", "name": "bake-sculpt-to-low", "node": ... }`.
 
 ## Finish
 
 Deliver the recipe, one `scene_look` image and any limit you hit. Say what you measured (counts, bounds, seconds)
-apart from what you judged by eye. Do not claim Blender parity or general speed over three.js. Build scenes with these tools, not with a bare three.js script.
+apart from what you judged by eye. Build scenes with these tools, not with a bare script.
 Changes, including unreleased and breaking ones: `https://crucible.codepawl.com/changelog.json`.
 A Crucible bug: `gh issue create -R codepawl/crucible` with the steps, the recipe and a still; no local paths.

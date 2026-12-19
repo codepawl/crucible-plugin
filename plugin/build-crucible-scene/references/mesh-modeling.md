@@ -25,9 +25,7 @@ requires a clean lint, so keep them valid when the API changes.
    `line` (`{ "id": "rod", "type": "line", "from": [0, 0, 0], "to": [0, 2, 0], "radius": 0.03 }`) and `grid` (`plane` is the same
    shape). To edit one, build the mesh from a cylinder or sphere base instead. Set proportions first by translating tagged faces, so later widths and offsets
    stay in real units: a 0.5 x 0.6 x 1.0 box is `right` by -0.25, `left` by 0.25, `top` by -0.4.
-   Paint and weight after the shape edits: `vertex_color` (`color`, `field` or a two-color `gradient`) colors the selected faces and
-   exports as `COLOR_0`; `vertex_group` (`name` plus `weight`, `field` or `gradient`) makes weights that `displace` reads with `group`
-   and a cloth sheet reads with `pinGroup`. Example: `{ "op": "vertex_group", "name": "hem", "gradient": { "axis": "y", "range": [-0.5, 0.5], "weights": [1, 0] } }`.
+   Paint and weight after the shape edits: `vertex_color` (`color`, `field` or a two-color `gradient`) colors the selected faces and exports as `COLOR_0`; `vertex_group` (`name` plus `weight`, `field` or `gradient`) makes weights that `displace` reads with `group`. Example: `{ "op": "vertex_group", "name": "hem", "gradient": { "axis": "y", "range": [-0.5, 0.5], "weights": [1, 0] } }`.
    Faces, blinks and squash are shape keys on the same mesh geometry: `"shapeKeys": [{ "name": "blink", "offsets": [{ "select": { "tag": "lid" }, "offset": [0, -0.1, 0] }] }]`
    (offsets or move-only `edits`, at most 16, no new vertices), animated by a motion track `{ "kind": "morph", "id": "blink", "property": "weight", "keyframes": [...] }`.
 3. Add edits in small batches with `mesh_edit` (or in the recipe). Name every edit (`name: "lid"` gives `lid.cap`,
@@ -49,12 +47,14 @@ Tag rules worth knowing: caps keep the tags their faces had (an inset on `right`
 Outside MCP, the same recipe runs in Node:
 
 ```js
-import { createAgentScene } from '@codepawlhq/crucible/addons/agent-scene';
-const scene = createAgentScene({
-  format: 'crucible.scene', schemaVersion: 1,
+import { createAgentScene, loadAgentSceneModules } from '@codepawlhq/crucible/addons/agent-scene';
+const recipe = {
+  format: 'crucible.scene', schemaVersion: 2,
   geometries: [mesh], materials: [{ id: 'paint', color: [0.6, 0.6, 0.6] }],
   nodes: [{ id: 'part', geometry: mesh.id, material: 'paint' }],
-});
+};
+await loadAgentSceneModules(recipe);
+const scene = createAgentScene(recipe);
 const [report] = scene.inspectMeshes().meshes; // { ok, counts, faces, parts, tags, bounds, problems, edits, stack }
 ```
 
@@ -301,6 +301,19 @@ Other edits take the same shape, for example:
 - `dissolve_edges`, `dissolve_faces`, `dissolve_verts` and `dissolve_limited` remove edges and vertices that only split a flat surface. `dissolve_limited` with a small angle undoes a loop cut.
 - `subdivide_edges` splits chosen edges; with all four edges of a quad chosen it makes a grid.
 - `knife_project` cuts along a polyline projected along `direction`, front and back. Start and end the line outside the mesh.
+- `flip_edge` turns each selected interior edge between two triangles to span the opposite corners.
+- `extrude_verts` duplicates selected vertices by `offset` and joins each copy with a wire edge.
+- `intersect` splits faces along triangle-triangle crossings between selected and unselected faces (or self-intersections when `select` is omitted), tagging split faces `<name>.cut`.
+
+## Retopology, baking, LODs, export and scene operators
+
+- **Retopo aids**: `retopo` rebuilds a dense mesh as clean quads near `targetFaces` (`mode`: `"sharp"`, `"soup"`, or `"quad_flow"` with `relaxIterations` and `creaseAngle`). For **wrap-as-retopo**, `shrinkwrap` projects a clean low-poly quad cage onto a sculpted or detailed `target` (`mode`: `"nearest"` or `"project"`, `wrapMode`: `"on_surface"`), followed by `relax` or `retopo`.
+- **UV overlap check before baking**: call `mesh_inspect` with `uvOverlap: true` (or `{ limit, tolerance, udim }`) to detect overlapping, stacked, degenerate, flipped or out-of-bounds UV triangles before running a bake.
+- **One-call sculpt-to-low bake (`bakeSculptToLowMesh`)**: run `scene_apply { "type": "operator", "name": "bake-sculpt-to-low", "node": "<high-node>", "targetFaces": 500, "resolution": 512 }` (or pass `lowGeometry`, `cage`, `rayDistance`, `bleed`, `rays`, `maps`, `hideHigh`). It decimates and unwraps (or uses `lowGeometry`), validates the work budget, attaches `bakeFrom`, creates the low node, and hides the high node by default.
+- **High-to-low normal / ORM / channel map bake**: set `material.bakeFrom: { "geometry": "<high-id>" | "geometries": ["<a-id>", "<b-id>"], "maps": ["normal", "orm", "albedo", ...], "resolution": 1024, "cage": 0.05, "bleed": 4 }`. Supported maps: `normal`, `ao`, `curvature`, `color` (source colour texture transfer), `orm` (one packed occlusion/roughness/metallic texture shared across `occlusionMap` and `metallicRoughnessMap`), `objectNormal`, `height`, `position`, `id`, `albedo`, `roughness`, `metallic`, `emission` (`scene_capabilities` topic `bakeFrom`).
+- **LODs**: set `lods: { "levels": [0.5, 0.25] }` on a `mesh` geometry so distance switching and `scene_export_glb` include coarser LOD meshes automatically.
+- **Export (GLB variants, OBJ, STL, PLY)**: `scene_export_glb` writes GLB with optional `variants: [{ "name": "Red", "materials": { "<nodeId>": "<materialId | partName | pbrRecord>" } }]` (`KHR_materials_variants`, also read from `recipe.output.variants`) and `compression: "meshopt"`, or triangles-only `format: "obj" | "stl" | "ply"` with `unit`, `up` and `nodes` (`scene_capabilities` topic `export`).
+- **Batch operators**: `scene_apply { "type": "operator", "name": ... }` runs named scene and mesh operators (`scene_capabilities` topic `operators`).
 
 ## Organic shapes and decals
 
